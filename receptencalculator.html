@@ -1,0 +1,491 @@
+
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bol & Blij - Receptencalculator</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #fff7f2;
+  color: #342b36;
+  font-family: Arial, sans-serif;
+}
+header {
+  background: #f5a9bd;
+  text-align: center;
+  padding: 32px 15px;
+}
+h1 { margin: 0 0 8px; }
+header p { margin: 0; }
+main {
+  max-width: 1050px;
+  margin: 25px auto;
+  padding: 0 15px;
+}
+section {
+  background: white;
+  padding: 23px;
+  margin-bottom: 20px;
+  border-radius: 14px;
+  box-shadow: 0 3px 14px #0000000b;
+}
+h2 { margin-top: 0; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(190px,1fr));
+  gap: 14px;
+}
+label { display: block; font-weight: bold; }
+input {
+  width: 100%;
+  padding: 11px;
+  margin-top: 7px;
+  border: 1px solid #cfc8ce;
+  border-radius: 7px;
+  font-size: 16px;
+}
+button {
+  background: #bd4168;
+  color: white;
+  border: 0;
+  border-radius: 8px;
+  padding: 13px 19px;
+  margin: 12px 8px 0 0;
+  cursor: pointer;
+  font-size: 15px;
+}
+button:hover { background: #8c2b49; }
+button.secondary { background: #564a58; }
+.tablewrap { overflow-x: auto; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 15px;
+}
+th,td {
+  border-bottom: 1px solid #eee;
+  padding: 12px 8px;
+  text-align: left;
+}
+th { background: #fff0f4; }
+td input { max-width: 115px; margin: 0; }
+.good { color: #187344; font-weight: bold; }
+.bad { color: #b32938; font-weight: bold; }
+.note { color: #68616c; line-height: 1.5; }
+#status { font-weight: bold; margin-top: 15px; }
+footer { text-align: center; padding: 20px; }
+@media print {
+  button { display: none; }
+  body { background: white; }
+  section { box-shadow: none; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🍦 Bol & Blij</h1>
+  <p>Receptencalculator voor ambachtelijk ijs</p>
+</header>
+
+<main>
+<section>
+  <h2>1. Gewenste ijsmix</h2>
+  <div class="grid">
+    <label>Hoeveelheid ijsmix (gram)
+      <input id="batch" type="number" value="1000" min="1">
+    </label>
+    <label>Suiker (%)
+      <input id="sugar" type="number" value="17" min="0" max="100" step="0.1">
+    </label>
+    <label>Vet (%)
+      <input id="fat" type="number" value="8" min="0" max="100" step="0.1">
+    </label>
+    <label>VVMB (%)
+      <input id="msnf" type="number" value="10" min="0" max="100" step="0.1">
+    </label>
+    <label>Overige droge stof (%)
+      <input id="other" type="number" value="3" min="0" max="100" step="0.1">
+    </label>
+    <label>Gewenste POD
+      <input id="pod" type="number" value="16" min="0" step="0.1">
+    </label>
+    <label>Gewenste PAC
+      <input id="pac" type="number" value="25" min="0" step="0.1">
+    </label>
+  </div>
+  <p class="note">
+    VVMB = vetvrije melkbestanddelen. POD is een maat voor
+    zoetkracht en PAC voor vriespuntverlaging.
+  </p>
+</section>
+
+<section>
+  <h2>2. Ingrediënten</h2>
+  <p class="note">
+    Pas de hoeveelheden in gram aan.
+    Alle eigenschappen van de grondstoffen hieronder zijn
+    voorlopige voorbeeldwaarden, geen officiële leswaarden.
+  </p>
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Ingrediënt</th>
+          <th>Hoeveelheid (g)</th>
+        </tr>
+      </thead>
+      <tbody id="ingredients"></tbody>
+    </table>
+  </div>
+  <button onclick="calculate()">Bereken recept</button>
+  <button onclick="optimize()">Optimaliseer recept</button>
+  <button class="secondary" onclick="window.print()">Afdrukken</button>
+  <p id="status"></p>
+</section>
+
+<section>
+  <h2>3. Resultaten</h2>
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Eigenschap</th>
+          <th>Gewenst</th>
+          <th>Berekend</th>
+          <th>Verschil</th>
+        </tr>
+      </thead>
+      <tbody id="results"></tbody>
+    </table>
+  </div>
+  <p id="total"></p>
+</section>
+
+<section>
+  <h2>4. Grondstoffentabel</h2>
+  <p class="note">
+    Alle waarden zijn per 100 gram ingrediënt.
+    POD en PAC worden uitgedrukt als equivalenten
+    ten opzichte van sacharose (100).
+    Pas deze gegevens in de JavaScript-array aan
+    wanneer je de officiële cursuswaarden hebt.
+  </p>
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Grondstof</th>
+          <th>Suiker %</th>
+          <th>Vet %</th>
+          <th>VVMB %</th>
+          <th>Overig %</th>
+          <th>POD</th>
+          <th>PAC</th>
+        </tr>
+      </thead>
+      <tbody id="properties"></tbody>
+    </table>
+  </div>
+</section>
+</main>
+
+<footer>Bol & Blij | Schoolproject receptencalculator</footer>
+
+<script>
+// VOORBEELDGEGEVENS: vervang met de leswaarden.
+// Suiker omvat hier ook lactose in melkproducten.
+// Vetvrije melkbestanddelen (VVMB) omvatten
+// lactose, melkeiwitten en melkmineralen.
+// Overige droge stof sluit VVMB, vet en suiker uit.
+// Suiker en VVMB zijn daardoor deels overlappend:
+// voor totale droge stof tellen we de lactose
+// niet nogmaals mee.
+
+const ingredients = [
+  {
+    name: "Water", grams: 80,
+    sugar: 0, fat: 0, msnf: 0, other: 0,
+    pod: 0, pac: 0
+  },
+  {
+    name: "Volle melk", grams: 600,
+    sugar: 4.8, fat: 3.5, msnf: 8.7, other: 0,
+    pod: 0.77, pac: 4.8
+  },
+  {
+    name: "Room 35%", grams: 140,
+    sugar: 3, fat: 35, msnf: 5.5, other: 0,
+    pod: 0.48, pac: 3
+  },
+  {
+    name: "Magere melkpoeder", grams: 40,
+    sugar: 50, fat: 1, msnf: 96, other: 0,
+    pod: 8, pac: 50
+  },
+  {
+    name: "Sacharose", grams: 100,
+    sugar: 100, fat: 0, msnf: 0, other: 0,
+    pod: 100, pac: 100
+  },
+  {
+    name: "Dextrose", grams: 40,
+    sugar: 100, fat: 0, msnf: 0, other: 0,
+    pod: 70, pac: 190
+  },
+  {
+    name: "Maltodextrine", grams: 0,
+    sugar: 0, fat: 0, msnf: 0, other: 100,
+    pod: 10, pac: 20
+  }
+];
+
+const $ = id => document.getElementById(id);
+const number = id => Number($(id).value);
+const format = n => Number(n).toFixed(2);
+
+function renderIngredients() {
+  $("ingredients").innerHTML = ingredients.map((ing,i) => `
+    <tr>
+      <td>${ing.name}</td>
+      <td>
+        <input type="number" min="0" step="0.1"
+          id="g${i}" value="${format(ing.grams)}"
+          onchange="calculate()">
+      </td>
+    </tr>
+  `).join("");
+
+  $("properties").innerHTML = ingredients.map(ing => `
+    <tr>
+      <td>${ing.name}</td>
+      <td>${ing.sugar}</td>
+      <td>${ing.fat}</td>
+      <td>${ing.msnf}</td>
+      <td>${ing.other}</td>
+      <td>${ing.pod}</td>
+      <td>${ing.pac}</td>
+    </tr>
+  `).join("");
+}
+
+function amountsFromInputs() {
+  return ingredients.map((ing,i) =>
+    Math.max(0,Number($("g"+i).value) || 0)
+  );
+}
+
+function evaluate(amounts, batch) {
+  const result = {
+    sugar: 0, fat: 0, msnf: 0,
+    other: 0, pod: 0, pac: 0,
+    total: 0
+  };
+
+  ingredients.forEach((ing,i) => {
+    const grams = amounts[i];
+    result.total += grams;
+    for (const key of [
+      "sugar","fat","msnf","other","pod","pac"
+    ]) {
+      result[key] += grams * ing[key] / 100;
+    }
+  });
+
+  for (const key of [
+    "sugar","fat","msnf","other","pod","pac"
+  ]) {
+    result[key] = 100 * result[key] / batch;
+  }
+  return result;
+}
+
+function targets() {
+  return {
+    sugar: number("sugar"),
+    fat: number("fat"),
+    msnf: number("msnf"),
+    other: number("other"),
+    pod: number("pod"),
+    pac: number("pac")
+  };
+}
+
+function validate() {
+  const batch = number("batch");
+  const t = targets();
+
+  if (!Number.isFinite(batch) || batch <= 0) {
+    $("status").textContent =
+      "Vul een geldige hoeveelheid ijsmix in.";
+    return false;
+  }
+
+  if (Object.values(t).some(v =>
+    !Number.isFinite(v) || v < 0
+  )) {
+    $("status").textContent =
+      "Alle doelwaarden moeten geldig en positief zijn.";
+    return false;
+  }
+
+  if (t.fat + t.msnf + t.other > 100) {
+    $("status").textContent =
+      "Vet + VVMB + overige droge stof kan niet boven 100% liggen.";
+    return false;
+  }
+
+  $("status").textContent = "";
+  return true;
+}
+
+const labels = {
+  sugar: "Suiker (%)",
+  fat: "Vet (%)",
+  msnf: "VVMB (%)",
+  other: "Overige droge stof (%)",
+  pod: "POD",
+  pac: "PAC"
+};
+
+function calculate() {
+  if (!validate()) return;
+
+  const batch = number("batch");
+  const amounts = amountsFromInputs();
+  const actual = evaluate(amounts,batch);
+  const desired = targets();
+
+  $("results").innerHTML =
+    Object.keys(labels).map(key => {
+      const diff = actual[key] - desired[key];
+      const good = Math.abs(diff) < 0.1;
+      return `
+        <tr>
+          <td>${labels[key]}</td>
+          <td>${format(desired[key])}</td>
+          <td>${format(actual[key])}</td>
+          <td class="${good ? "good" : "bad"}">
+            ${diff > 0 ? "+" : ""}${format(diff)}
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+  const massDiff = actual.total - batch;
+  $("total").innerHTML = `
+    <b>Totale receptmassa:</b>
+    ${format(actual.total)} g /
+    ${format(batch)} g gewenst.
+    <span class="${Math.abs(massDiff)<0.01 ? "good":"bad"}">
+      Verschil: ${format(massDiff)} g
+    </span>
+  `;
+
+  return actual;
+}
+
+// Optimaliseren: zoeken naar een benadering van
+// de opgegeven waarden, zonder negatieve hoeveelheden.
+// Dit is een numerieke benadering, geen bewijs
+// van een exact of fysisch optimaal recept.
+function objective(amounts, batch, desired) {
+  const actual = evaluate(amounts,batch);
+  let score = 0;
+
+  const weights = {
+    sugar: 1, fat: 2, msnf: 1,
+    other: 1, pod: 1, pac: 1
+  };
+
+  for (const key of Object.keys(weights)) {
+    const scale = Math.max(2,desired[key]);
+    const error = (actual[key]-desired[key])/scale;
+    score += weights[key]*error*error;
+  }
+
+  return score;
+}
+
+function optimize() {
+  if (!validate()) return;
+
+  const batch = number("batch");
+  const desired = targets();
+  let amounts = amountsFromInputs();
+  const sum = amounts.reduce((a,b)=>a+b,0);
+
+  if (sum === 0) {
+    amounts[0] = batch;
+  } else {
+    amounts = amounts.map(v => v*batch/sum);
+  }
+
+  let best = objective(amounts,batch,desired);
+
+  // Verplaats telkens kleine hoeveelheden
+  // van één ingrediënt naar een ander ingrediënt.
+  for (const stepRatio of [
+    0.1,0.03,0.01,0.003,0.001,0.0003
+  ]) {
+    const step = batch*stepRatio;
+    let changed = true;
+    let iterations = 0;
+
+    while (changed && iterations < 200) {
+      changed = false;
+      iterations++;
+
+      let bestMove = null;
+      let bestScore = best;
+
+      for (let from=0; from<amounts.length; from++) {
+        if (amounts[from] < step) continue;
+
+        for (let to=0; to<amounts.length; to++) {
+          if (from === to) continue;
+
+          amounts[from] -= step;
+          amounts[to] += step;
+
+          const score = objective(
+            amounts,batch,desired
+          );
+
+          amounts[from] += step;
+          amounts[to] -= step;
+
+          if (score < bestScore-1e-12) {
+            bestScore = score;
+            bestMove = [from,to];
+          }
+        }
+      }
+
+      if (bestMove) {
+        amounts[bestMove[0]] -= step;
+        amounts[bestMove[1]] += step;
+        best = bestScore;
+        changed = true;
+      }
+    }
+  }
+
+  amounts.forEach((v,i) => {
+    $("g"+i).value = format(Math.max(0,v));
+  });
+
+  calculate();
+  $("status").textContent =
+    "Optimalisatie voltooid. Controleer de afwijkingen: " +
+    "niet alle doelwaarden zijn altijd tegelijk haalbaar.";
+}
+
+renderIngredients();
+calculate();
+</script>
+</body>
+</html>
